@@ -2,9 +2,13 @@
 
 """Legacy diagnostic wrapper for ffmpeg availability."""
 
-from _transaudio_bootstrap import ensure_src_on_path
+from pathlib import Path
+import sys
 
-ensure_src_on_path()
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"
+if SRC.is_dir() and str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
 
 from transaudio.diagnostics import ffmpeg_available
 

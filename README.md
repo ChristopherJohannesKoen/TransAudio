@@ -13,12 +13,11 @@ TransAudio is a Python CLI for audio/video transcription using Whisper, with opt
 
 ```text
 .
+|-- .github/workflows/      # CI workflow
+|-- scripts/legacy/         # Legacy compatibility wrappers
+|-- scripts/diagnostics/    # Environment diagnostics
 |-- src/transaudio/         # Package source
 |-- tests/                  # Unit tests (lightweight, no model downloads)
-|-- .github/workflows/      # CI workflow
-|-- AudioTrans*.py          # Legacy compatibility wrappers
-|-- FFMPEGTest.py           # Legacy diagnostics wrapper
-|-- GPUTest.py              # Legacy diagnostics wrapper
 `-- pyproject.toml
 ```
 
@@ -83,17 +82,17 @@ transaudio transcribe input.wav --profile modern --model medium --chunk-seconds 
 
 The original script filenames are retained as wrappers that now call the modern CLI:
 
-- `AudioTrans.py` -> `legacy-1`
-- `AudioTrans2-0.py` -> `legacy-2-0`
-- `AudioTrans2-1.py` -> `legacy-2-1`
-- `AudioTrans3-0.py` -> `legacy-3-0`
-- `AudioTrans3-1.py` -> `legacy-3-1`
-- `AusioTrans3-2.py` and `AudioTrans3-2.py` -> `legacy-3-2`
+- `scripts/legacy/AudioTrans.py` -> `legacy-1`
+- `scripts/legacy/AudioTrans2-0.py` -> `legacy-2-0`
+- `scripts/legacy/AudioTrans2-1.py` -> `legacy-2-1`
+- `scripts/legacy/AudioTrans3-0.py` -> `legacy-3-0`
+- `scripts/legacy/AudioTrans3-1.py` -> `legacy-3-1`
+- `scripts/legacy/AusioTrans3-2.py` and `scripts/legacy/AudioTrans3-2.py` -> `legacy-3-2`
 
 Example wrapper call:
 
 ```bash
-python AudioTrans2-1.py input.mp4 -o transcript.txt
+python scripts/legacy/AudioTrans2-1.py input.mp4 -o transcript.txt
 ```
 
 ## Development
