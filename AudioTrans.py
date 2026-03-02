@@ -1,18 +1,13 @@
-import whisper
-import torch
+# ruff: noqa: E402, I001
 
-def transcribe_audio_whisper(audio_file, output_file):
-    # Load the Whisper model and move it to GPU
-    device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = whisper.load_model("small").to(device)
+"""Legacy wrapper for AudioTrans.py behavior."""
 
-    # Transcribe the audio file
-    result = model.transcribe(audio_file)
+from _transaudio_bootstrap import ensure_src_on_path
 
-    # Save the transcription to a text file
-    with open(output_file, "w", encoding="utf-8") as f:
-        f.write(result["text"])
+ensure_src_on_path()
 
-    print("Transcription saved to:", output_file)
+from transaudio.legacy import run_legacy_profile
 
-transcribe_audio_whisper("DnD - Uni Platoni - 2024-08-11 - 1 (2).wav", "transcription_output.txt")
+
+if __name__ == "__main__":
+    raise SystemExit(run_legacy_profile("legacy-1"))
