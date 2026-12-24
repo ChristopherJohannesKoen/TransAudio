@@ -90,7 +90,7 @@ def _run_chunked_transcription(audio_file: Path, config: RunConfig, device: str)
         end = min((index + 1) * chunk_samples, len(audio))
         chunk = audio[start:end]
         chunk = whisper.pad_or_trim(np.array(chunk), length=chunk_samples)
-        mel = whisper.log_mel_spectrogram(chunk).to(device)
+        mel = whisper.log_mel_spectrogram(chunk, n_mels=model.dims.n_mels).to(device)
         result = whisper.decode(model, mel, decode_options)
         text = result.text.strip()
         if text:
@@ -144,7 +144,7 @@ def _run_diarized_transcription(audio_file: Path, config: RunConfig, device: str
             continue
 
         chunk = whisper.pad_or_trim(np.array(audio[start:end]))
-        mel = whisper.log_mel_spectrogram(chunk).to(device)
+        mel = whisper.log_mel_spectrogram(chunk, n_mels=model.dims.n_mels).to(device)
         result = whisper.decode(model, mel, decode_options)
         text = result.text.strip()
         if not text:

@@ -39,3 +39,4 @@ transcription_output*.txt
 
 # Local secrets
 .env
+archive
