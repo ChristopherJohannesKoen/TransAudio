@@ -145,3 +145,25 @@ def test_legacy_chunk_model_dimensions(monkeypatch):
     assert [p.text for p in parts] == ["test", "test"]
     assert parts[-1].end == 31
     assert whisper.log_mel_spectrogram.call_args.kwargs["n_mels"] == 128
+
+
+def test_general_restores_segments_separated_by_silence():
+    source = result("A B", 1, 3502)
+    source.words = [
+        SimpleNamespace(start=1, end=2, word="A"),
+        SimpleNamespace(start=3501, end=3502, word=" B"),
+    ]
+    model = Mock()
+    model.transcribe.return_value = (iter([source]), SimpleNamespace(language="en"))
+    cfg = RunConfig(engine="faster-whisper", model="turbo", mode="full")
+    segments, _ = fast_segments(model, range(3600 * 16000), cfg)
+    assert [(s.start, s.end, s.text) for s in segments] == [(1, 2, "A"), (3501, 3502, "B")]
+
+
+def test_gpu_retry_does_not_hide_audio_failures(monkeypatch):
+    monkeypatch.setattr(engines, "resolve_model", lambda *a, **kw: Path("local"))
+    load = Mock(side_effect=ValueError("invalid vocabulary"))
+    monkeypatch.setattr(engines, "load_fast", load)
+    with pytest.raises(ValueError, match="vocabulary"):
+        Recognizer(settings()).decode([1])
+    load.assert_called_once()

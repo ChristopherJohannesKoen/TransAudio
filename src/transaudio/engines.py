@@ -62,6 +62,22 @@ def _segment(item: Any, offset: float = 0) -> Segment:
     return Segment(float(item.start) + offset, float(item.end) + offset, item.text.strip(), words)
 
 
+def _split_pauses(segment: Segment) -> list[Segment]:
+    """Restored VAD timestamps can put distant words in a single ASR segment."""
+    words = segment.words
+    cuts = [i for i in range(1, len(words)) if words[i].start - words[i - 1].end > 1.5]
+    if not cuts:
+        return [segment]
+    parts = []
+    start = 0
+    for cut in [*cuts, len(words)]:
+        group = words[start:cut]
+        text = "".join(w.text for w in group).strip()
+        parts.append(Segment(group[0].start, group[-1].end, text, group))
+        start = cut
+    return parts
+
+
 def fast_segments(model: Any, audio: Any, config: RunConfig) -> tuple[list[Segment], str | None]:
     if config.model == "turbo":
         stream, info = model.transcribe(
@@ -76,7 +92,9 @@ def fast_segments(model: Any, audio: Any, config: RunConfig) -> tuple[list[Segme
             hallucination_silence_threshold=2.0,
             chunk_length=config.chunk_seconds if config.mode == "chunked" else 30,
         )
-        return [_segment(item) for item in stream if item.text.strip()], info.language
+        return [
+            part for item in stream if item.text.strip() for part in _split_pauses(_segment(item))
+        ], info.language
 
     # Each specialist decodes one entire VAD window without timestamp tokens.
     # Advancing the iterator again seeks back to the last aligned word and can
