@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from .schema import COMMUNITY
+
 TranscriptionMode = Literal["full", "chunked", "diarized"]
 
 
@@ -17,15 +19,50 @@ class ProfilePreset:
     mode: TranscriptionMode
     model: str
     chunk_seconds: int = 30
-    diarization_model: str = "pyannote/speaker-diarization"
+    diarization_model: str = COMMUNITY
+    engine: str = "whisper"
+    language: str | None = None
 
 
-PROFILE_DEFAULT = "modern"
+PROFILE_DEFAULT = "general"
 
 PROFILE_PRESETS: dict[str, ProfilePreset] = {
+    "general": ProfilePreset(
+        "general",
+        "Multilingual Turbo, automatic language.",
+        "full",
+        "turbo",
+        engine="faster-whisper",
+    ),
+    "english": ProfilePreset(
+        "english",
+        "South African English.",
+        "full",
+        "fluister",
+        engine="faster-whisper",
+        language="en",
+    ),
+    "afrikaans": ProfilePreset(
+        "afrikaans", "Afrikaans.", "full", "fluister", engine="faster-whisper", language="af"
+    ),
+    "mixed": ProfilePreset(
+        "mixed",
+        "Mixed Afrikaans and English, Afrikaans hint.",
+        "full",
+        "fluister",
+        engine="faster-whisper",
+        language="af",
+    ),
+    "african": ProfilePreset(
+        "african",
+        "Swivuriso for seven South African languages.",
+        "full",
+        "swivuriso",
+        engine="faster-whisper",
+    ),
     "modern": ProfilePreset(
         key="modern",
-        description="Balanced defaults for general transcription workloads.",
+        description="Original Whisper Small in 30-second chunks.",
         mode="chunked",
         model="small",
         chunk_seconds=30,

@@ -1,180 +1,84 @@
-"""Transcription pipeline implementations."""
+"""Shared file and batch transcription session."""
 
 from __future__ import annotations
 
-import math
-from collections.abc import Iterable
-from dataclasses import dataclass
+import sys
 from pathlib import Path
+from time import perf_counter
 
 from .audio import load_audio_ffmpeg, validate_audio_file
-from .dependencies import require_dependency
+from .engines import Recognizer
+from .output import write_outputs
+from .schema import RunConfig as RunConfig
+from .schema import Transcript
+from .speakers import SpeakerPipeline, assign_speakers
 
 
-@dataclass
-class RunConfig:
-    """Runtime configuration for transcription."""
+class Session:
+    """Reuse loaded models across sequential recordings, never across profiles."""
 
-    mode: str = "chunked"
-    model: str = "small"
-    sample_rate: int = 16000
-    chunk_seconds: int = 30
-    language: str | None = None
-    device: str | None = None
-    fp16: bool | None = None
-    diarization_model: str = "pyannote/speaker-diarization"
-    hf_token: str | None = None
-    show_progress: bool = True
+    def __init__(self, config: RunConfig):
+        config.validate()
+        self.config = config
+        self.recognizer: Recognizer | None = None
+        self.speakers: SpeakerPipeline | None = None
 
-
-def _select_device(explicit_device: str | None) -> str:
-    if explicit_device:
-        return explicit_device
-
-    torch = require_dependency("torch")
-    return "cuda" if torch.cuda.is_available() else "cpu"
-
-
-def _resolve_fp16(explicit_fp16: bool | None, device: str) -> bool:
-    if explicit_fp16 is not None:
-        return explicit_fp16
-    return device == "cuda"
-
-
-def _progress(iterable: Iterable[int], enabled: bool, description: str):
-    if not enabled:
-        return iterable
-
-    try:
-        tqdm_module = require_dependency("tqdm")
-        return tqdm_module.tqdm(iterable, desc=description)
-    except Exception:
-        return iterable
-
-
-def _load_whisper_model(model_name: str, device: str):
-    whisper = require_dependency("whisper", "openai-whisper")
-    return whisper.load_model(model_name).to(device)
-
-
-def _run_full_transcription(audio_file: Path, config: RunConfig, device: str) -> str:
-    model = _load_whisper_model(config.model, device)
-    result = model.transcribe(
-        str(audio_file),
-        language=config.language,
-        fp16=_resolve_fp16(config.fp16, device),
-    )
-    return str(result.get("text", "")).strip()
-
-
-def _run_chunked_transcription(audio_file: Path, config: RunConfig, device: str) -> str:
-    whisper = require_dependency("whisper", "openai-whisper")
-    np = require_dependency("numpy")
-
-    model = _load_whisper_model(config.model, device)
-    audio = load_audio_ffmpeg(audio_file, sample_rate=config.sample_rate)
-
-    chunk_samples = config.chunk_seconds * config.sample_rate
-    if chunk_samples <= 0:
-        raise ValueError("chunk_seconds must be a positive integer")
-
-    total_chunks = max(1, math.ceil(len(audio) / chunk_samples))
-    decode_options = whisper.DecodingOptions(
-        fp16=_resolve_fp16(config.fp16, device),
-        language=config.language,
-    )
-
-    segments: list[str] = []
-    for index in _progress(range(total_chunks), config.show_progress, "Transcribing"):
-        start = index * chunk_samples
-        end = min((index + 1) * chunk_samples, len(audio))
-        chunk = audio[start:end]
-        chunk = whisper.pad_or_trim(np.array(chunk), length=chunk_samples)
-        mel = whisper.log_mel_spectrogram(chunk, n_mels=model.dims.n_mels).to(device)
-        result = whisper.decode(model, mel, decode_options)
-        text = result.text.strip()
-        if text:
-            segments.append(text)
-
-    return " ".join(segments).strip()
-
-
-def _format_seconds(seconds: float) -> str:
-    minutes, sec = divmod(max(0, int(seconds)), 60)
-    hours, minute = divmod(minutes, 60)
-    return f"{hours:02}:{minute:02}:{sec:02}"
-
-
-def _run_diarized_transcription(audio_file: Path, config: RunConfig, device: str) -> str:
-    if not config.hf_token:
-        raise ValueError(
-            "Diarization requires a Hugging Face token. Set --hf-token or HUGGINGFACE_TOKEN."
+    def transcribe(self, audio_file: str | Path) -> Transcript:
+        started = perf_counter()
+        path = Path(audio_file).expanduser()
+        validate_audio_file(path)
+        cfg = self.config
+        audio = load_audio_ffmpeg(path, sample_rate=cfg.sample_rate)
+        if not len(audio):
+            raise ValueError("No audio samples were decoded")
+        if cfg.mode == "diarized" and self.speakers is None:
+            self.speakers = SpeakerPipeline(cfg)
+        if self.recognizer is None:
+            self.recognizer = Recognizer(cfg)
+        engine = self.recognizer
+        segments, language = engine.decode(audio)
+        if self.speakers is not None and segments:
+            turns = self._turns(engine, self.speakers, audio)
+            segments = assign_speakers(segments, turns)
+        return Transcript(
+            segments,
+            language,
+            cfg.model,
+            engine.device,
+            len(audio) / cfg.sample_rate,
+            cfg.engine,
+            round(perf_counter() - started, 3),
         )
 
-    whisper = require_dependency("whisper", "openai-whisper")
-    np = require_dependency("numpy")
-    torch = require_dependency("torch")
-    pyannote_audio = require_dependency("pyannote.audio", "pyannote.audio")
-
-    model = _load_whisper_model(config.model, device)
-    pipeline = pyannote_audio.Pipeline.from_pretrained(
-        config.diarization_model,
-        use_auth_token=config.hf_token,
-    )
-    pipeline.to(torch.device(device))
-    diarization = pipeline(str(audio_file))
-
-    audio = load_audio_ffmpeg(audio_file, sample_rate=config.sample_rate)
-    decode_options = whisper.DecodingOptions(
-        fp16=_resolve_fp16(config.fp16, device),
-        language=config.language,
-    )
-
-    lines: list[str] = []
-    segments = list(diarization.itertracks(yield_label=True))
-    for segment in _progress(
-        range(len(segments)),
-        config.show_progress,
-        "Transcribing with speakers",
-    ):
-        turn, _, speaker = segments[segment]
-        start = max(0, int(turn.start * config.sample_rate))
-        end = min(len(audio), int(turn.end * config.sample_rate))
-        if end <= start:
-            continue
-
-        chunk = whisper.pad_or_trim(np.array(audio[start:end]))
-        mel = whisper.log_mel_spectrogram(chunk, n_mels=model.dims.n_mels).to(device)
-        result = whisper.decode(model, mel, decode_options)
-        text = result.text.strip()
-        if not text:
-            continue
-
-        start_label = _format_seconds(turn.start)
-        end_label = _format_seconds(turn.end)
-        lines.append(f"[{start_label} -> {end_label}] {speaker}: {text}")
-
-    return "\n".join(lines).strip()
+    def _turns(self, engine, speakers, audio):
+        # The GPU is shared. Never keep both large models resident on it.
+        if engine.device != "cuda" or not speakers.torch.cuda.is_available():
+            return speakers.identify(audio, "cpu")
+        if engine.fast:
+            engine.model.model.unload_model(to_cpu=True)
+        else:
+            engine.model.to("cpu")
+            speakers.torch.cuda.empty_cache()
+        try:
+            try:
+                return speakers.identify(audio, "cuda")
+            except RuntimeError as exc:
+                if self.config.device or "out of memory" not in str(exc).lower():
+                    raise
+                print(
+                    "Warning: speaker model exceeded GPU memory. Retrying on CPU.", file=sys.stderr
+                )
+            return speakers.identify(audio, "cpu")
+        finally:
+            if engine.fast:
+                engine.model.model.load_model()
+            else:
+                engine.model.to("cuda")
 
 
 def transcribe_file(audio_file: str | Path, output_file: str | Path, config: RunConfig) -> Path:
-    """Transcribe `audio_file` based on `config` and write plaintext output."""
-    input_path = Path(audio_file).expanduser()
-    output_path = Path(output_file).expanduser()
-
-    validate_audio_file(input_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
-    device = _select_device(config.device)
-
-    if config.mode == "full":
-        transcription = _run_full_transcription(input_path, config, device)
-    elif config.mode == "chunked":
-        transcription = _run_chunked_transcription(input_path, config, device)
-    elif config.mode == "diarized":
-        transcription = _run_diarized_transcription(input_path, config, device)
-    else:
-        raise ValueError(f"Unsupported mode: {config.mode}")
-
-    output_path.write_text(f"{transcription}\n", encoding="utf-8")
-    return output_path
+    """Compatibility API for writing a single plain-text transcript."""
+    output = Path(output_file).expanduser()
+    transcript = Session(config).transcribe(audio_file)
+    write_outputs(transcript, {"txt": output}, Path(audio_file).expanduser(), overwrite=True)
+    return output

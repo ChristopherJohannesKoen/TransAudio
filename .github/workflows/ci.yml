@@ -8,11 +8,10 @@ on:
 
 jobs:
   test:
-    # setup-python has no Python 3.9 build for Ubuntu 26.04.
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        python-version: ["3.9", "3.10", "3.11"]
+        python-version: ["3.11", "3.12"]
     steps:
       - name: Checkout
         uses: actions/checkout@v4

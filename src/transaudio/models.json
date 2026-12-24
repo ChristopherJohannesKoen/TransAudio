@@ -1,0 +1,52 @@
+{
+  "turbo": {
+    "repo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    "revision": "0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+    "files": {
+      "config.json": "0351d1d6870005e865747b781b5d7c23ea0459cd",
+      "model.bin": "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da",
+      "preprocessor_config.json": "931c77a740890c46365c7ae0c9d350ba3cca908f",
+      "tokenizer.json": "17456db595adc78a973f97d69d8cb50bc87c0b1c",
+      "vocabulary.json": "0adcd01e7c237205d593b707e66dd5d7bc785d2d"
+    }
+  },
+  "fluister": {
+    "repo": "digiphyte/fluister-turbo",
+    "revision": "2210b90080c71d204843b242731f7de40db93c4c",
+    "files": {
+      "LICENSE": "2c641ef59f58ca0d05f998a6284ef4478d280b6b",
+      "LICENSE-whisper-apache-2.0.txt": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "NOTICE": "b4b016a5aa37fd1dd57956528a8d6685b6a023de",
+      "config.json": "b5e724a376adfa3963f10311fa3d6697f3fe08b4",
+      "model.bin": "d0459c56104c9be9a00504ea18a5452cc2211b00df2e8640259de14c0ffb5f03",
+      "preprocessor_config.json": "a9093b893485ceefcd614d32ebfe5774700dbff2",
+      "tokenizer.json": "33c8354828689f5daef89956ad477df739eccd16",
+      "vocabulary.json": "3cf6cc295d51a207eef72bbc43cbf24c1fa80630"
+    }
+  },
+  "swivuriso": {
+    "repo": "digiphyte/swivuriso-turbo",
+    "revision": "078ab5ce8bc1666d658680e61893f76d94c0dec7",
+    "files": {
+      "LICENSE": "edaac298121a084cd6fbd6b37c1f15647069f338",
+      "LICENSE-whisper-apache-2.0.txt": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "NOTICE": "538fb1416b8a218dced4ad58dced6870f3a74ec8",
+      "config.json": "b5e724a376adfa3963f10311fa3d6697f3fe08b4",
+      "model.bin": "2ee91473ec6afac58bfba8d7f615e66c198b1e01d450837d58ea93133a29dc89",
+      "preprocessor_config.json": "931c77a740890c46365c7ae0c9d350ba3cca908f",
+      "tokenizer.json": "33c8354828689f5daef89956ad477df739eccd16",
+      "vocabulary.json": "3cf6cc295d51a207eef72bbc43cbf24c1fa80630"
+    }
+  },
+  "community-1": {
+    "repo": "pyannote/speaker-diarization-community-1",
+    "revision": "3533c8cf8e369892e6b79ff1bf80f7b0286a54ee",
+    "files": {
+      "config.yaml": "4022db43960736338378fdb6b5a85cfdae198910",
+      "embedding/pytorch_model.bin": "6f10ff60898a1d185fa22e1d11e0bfa8a92efec811f11bca48cb8cafebefd929",
+      "plda/plda.npz": "9b77bcd840692710dd3496f62ecfeed8d8e5f002fd991b785079b244eab7d255",
+      "plda/xvec_transform.npz": "325f1ce8e48f7e55e9c8aa47e05d2766b7c48c4b25b8de8dd751e7a4cc5fbe8f",
+      "segmentation/pytorch_model.bin": "7ad24338d844fb95985486eb1a464e32d229f6d7a03c9abe60f978bacf3f816e"
+    }
+  }
+}
