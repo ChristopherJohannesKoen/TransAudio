@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .dependencies import require_dependency
 
-SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".mp4", ".m4a", ".flac", ".ogg", ".webm"}
+SUPPORTED_EXTENSIONS = {".wav", ".mp3", ".mp4", ".m4a", ".flac", ".ogg", ".webm", ".mkv", ".mov"}
 
 
 def validate_audio_file(audio_path: Path) -> None:
