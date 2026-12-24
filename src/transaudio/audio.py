@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 from .dependencies import require_dependency
@@ -24,25 +25,37 @@ def validate_audio_file(audio_path: Path) -> None:
 
 def load_audio_ffmpeg(audio_path: Path, sample_rate: int = 16000):
     """Decode audio to mono float32 waveform in the range [-1.0, 1.0]."""
-    ffmpeg = require_dependency("ffmpeg", "ffmpeg-python")
     np = require_dependency("numpy")
-
     try:
-        out, _ = (
-            ffmpeg.input(str(audio_path), threads=0)
-            .output(
-                "pipe:",
-                format="s16le",
-                acodec="pcm_s16le",
-                ac=1,
-                ar=str(sample_rate),
-            )
-            .run(capture_stdout=True, capture_stderr=True)
+        result = subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "file,pipe",
+                "-i",
+                str(audio_path.resolve()),
+                "-map",
+                "0:a:0",
+                "-ac",
+                "1",
+                "-ar",
+                str(sample_rate),
+                "-f",
+                "s16le",
+                "pipe:1",
+            ],
+            capture_output=True,
+            check=True,
         )
-    except ffmpeg.Error as exc:
-        stderr = (
-            exc.stderr.decode("utf-8", errors="ignore") if exc.stderr else "Unknown ffmpeg error"
-        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("Install FFmpeg and add its bin directory to PATH") from exc
+    except subprocess.CalledProcessError as exc:
+        stderr = exc.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"ffmpeg failed to decode '{audio_path}': {stderr}") from exc
 
-    return np.frombuffer(out, np.int16).astype(np.float32) / 32768.0
+    audio = np.frombuffer(result.stdout, np.int16).astype(np.float32)
+    audio /= 32768.0
+    return audio

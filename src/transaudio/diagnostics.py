@@ -63,7 +63,6 @@ def doctor() -> int:
     for package in (
         "faster-whisper",
         "ctranslate2",
-        "ffmpeg-python",
         "huggingface-hub",
         "nvidia-cublas-cu12",
         "openai-whisper",

@@ -27,7 +27,6 @@ dependencies = []
 
 [project.optional-dependencies]
 transcribe = [
-  "ffmpeg-python==0.2.0",
   "numpy>=2.1,<3",
   "faster-whisper==1.2.1",
   "ctranslate2==4.9.4",
@@ -40,7 +39,6 @@ gpu = [
 legacy = [
   "openai-whisper==20250625",
   "torch==2.9.1",
-  "ffmpeg-python==0.2.0",
   "tqdm>=4.66.0",
 ]
 diarization = [
